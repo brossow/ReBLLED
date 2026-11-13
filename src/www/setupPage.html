@@ -102,7 +102,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   </section>
 
   <section class="fold" aria-labelledby="fh-plight">
-    <h2 id="fh-plight"><button type="button" class="fold-btn" aria-expanded="false" aria-controls="fb-plight" data-fold="plight"><span class="ft">The printer's own light</span><span class="sum" id="sum-plight"></span></button></h2>
+    <h2 id="fh-plight"><button type="button" class="fold-btn" aria-expanded="false" aria-controls="fb-plight" data-fold="plight"><span class="ft">The printer's light and camera</span><span class="sum" id="sum-plight"></span></button></h2>
     <div class="fold-body" id="fb-plight" hidden>
       <p class="hint">The controller can switch the printer's chamber light too. Each of these is separate.</p>
       <div class="card">
@@ -110,6 +110,9 @@ button:disabled { opacity: .55; cursor: not-allowed; }
         <label class="check"><input type="checkbox" id="lightDoor" data-pl="onDoor"><span>Turn it on when the door opens</span><span class="d">Off again once the door is closed and the strip goes idle.</span></label>
         <label class="check"><input type="checkbox" id="lightIdle" data-pl="offIdle"><span>Turn it off when the strip goes idle</span></label>
         <label class="check"><input type="checkbox" id="lightFinishTimer" data-pl="offFinishTimer"><span>Turn it off when the finished color ends on its timer</span></label>
+      </div>
+      <div class="card">
+        <label class="check"><input type="checkbox" id="remeterCamera"><span>Refresh the camera's exposure once a print is lit</span><span class="d" id="remeterHint">Restarts the camera once the light comes on for a print, so the picture isn't washed out. Each timelapse gets an extra one-frame clip you can delete.</span></label>
       </div>
     </div>
   </section>
@@ -807,6 +810,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   $("offlineSec").addEventListener("change", () => save({ offlineOffSec: +$("offlineSec").value }, "Unreachable timeout"));
   document.querySelectorAll("[data-pl]").forEach(cb => cb.addEventListener("change", () =>
     save({ printerLight: { [cb.dataset.pl]: cb.checked } }, cb.nextElementSibling.textContent)));
+  $("remeterCamera").addEventListener("change", () => save({ remeterCamera: $("remeterCamera").checked }, "Camera exposure refresh"));
   $("hmsIgnore").addEventListener("change", () => {
     const v = $("hmsIgnore").value.split(/[\s,;]+/).filter(Boolean).map(x => x.toUpperCase().replace(/-/g, "_")).join("\n");
     $("hmsIgnore").value = v; save({ hmsIgnore: v }, "HMS codes to ignore");
@@ -903,7 +907,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
       looks: [`${LOOK_TEXT[S.look][0]} · ${S.followLight ? "off when the printer's light is off" : "ignores the printer's light"}`, S.look === "custom" && !same(S.custom, DEFAULTS.custom) || S.followLight !== DEFAULTS.followLight],
       timing: [`${S.idleOffMin ? "Off after " + S.idleOffMin + " min idle" : "Stays on when idle"} · ${finish} · ${S.offlineOffSec ? "off when unreachable " + fmtSec(S.offlineOffSec) : "stays on when unreachable"}`,
                S.idleOffMin !== DEFAULTS.idleOffMin || S.finishEnds !== DEFAULTS.finishEnds || S.finishMin !== DEFAULTS.finishMin || S.offlineOffSec !== DEFAULTS.offlineOffSec],
-      plight: [lights.length ? "Turns it " + lights.join(", ") : "Not controlled", lights.length > 0],
+      plight: [(lights.length ? "Turns the light " + lights.join(", ") : "Light not controlled") + (S.remeterCamera ? " · camera exposure refreshed" : ""), lights.length > 0 || !!S.remeterCamera],
       strip: [stripType().label + (wiringMoved ? " · wiring corrected" : ""), S.strip !== DEFAULTS.strip || Object.keys(S.wiring || {}).length > 0],
       printer: [modelInfo(modelKey()).name + (S.model === "auto" ? " (detected)" : " (set by hand)"), S.model !== DEFAULTS.model],
       tools: ["Color test, color cycle, Wi-Fi strength", false],
@@ -1110,6 +1114,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
     set("finishMin", e => e.value = S.finishMin);
     set("offlineSec", e => { if (![...e.options].some(o => +o.value === S.offlineOffSec)) { const o = el("option", null, fmtSec(S.offlineOffSec)); o.value = S.offlineOffSec; e.appendChild(o); } e.value = String(S.offlineOffSec); });
     document.querySelectorAll("[data-pl]").forEach(cb => cb.checked = !!(S.printerLight || {})[cb.dataset.pl]);
+    $("remeterCamera").checked = !!S.remeterCamera;
     set("hmsIgnore", e => e.value = S.hmsIgnore);
     $("debugLog").checked = S.debugLog; $("mqttLog").checked = S.mqttLog; $("checkCert").checked = S.checkPrinterCert !== false;
   }

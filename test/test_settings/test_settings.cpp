@@ -74,7 +74,7 @@ void test_round_trip_everything() {
     s.custom.state[ST_FINISHED].colour = rgb(0, 255, 0, 255, 255);   // colour + both whites
     s.custom.err[EK_RUNOUT] = rgb(0xc0, 0, 0xff);
     s.followLight = false; s.idleOffMin = 0; s.finishEnds = FIN_EITHER; s.finishMin = 25; s.offlineOffSec = 300;
-    s.lightOnPrintStart = true; s.lightOffIdle = true;
+    s.lightOnPrintStart = true; s.lightOffIdle = true; s.remeterCamera = true;
     s.strip = STRIP_RGBW; s.wiring[L_R] = OUT_G; s.wiring[L_G] = OUT_R; s.wiring[L_W] = OUT_CW;
     strlcpy(s.model, "X2D", sizeof s.model);
     s.hmsIgnore = "HMS_0C00_0300_0002_0002"; s.debugLog = true; s.checkPrinterCert = false;

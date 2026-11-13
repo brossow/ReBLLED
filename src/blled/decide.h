@@ -141,6 +141,22 @@ namespace v2
         return lit(L.state[ST_IDLE].colour, L.state[ST_IDLE].rhythm, RS_IDLE, ST_IDLE);
     }
 
+    // Camera re-meter: the printer's camera sets its exposure when its stream starts, often
+    // while the strip is off for the lidar steps, and then overexposes. Once per print, after
+    // the strip has shown the printing colour for settleMs, it's time to restart the camera.
+    struct Remeter { bool done = false; unsigned long since = 0; };
+    inline bool remeterDue(Remeter &r, bool enabled, const Snapshot &p, const Decision &d, unsigned long now,
+                           unsigned long settleMs = 10000)
+    {
+        if (!printing(p)) { r = Remeter{}; return false; } // a new print starts afresh
+        if (!enabled || r.done) return false;
+        if (d.reason != RS_PRINTING || d.show == SHOW_OFF) { r.since = 0; return false; }
+        if (!r.since) { r.since = now ? now : 1; return false; }
+        if (now - r.since < settleMs) return false;
+        r.done = true;
+        return true;
+    }
+
     // ---------------- colour -> strip lights -> controller outputs ----------------
     struct Levels { uint8_t v[L_COUNT] = {0, 0, 0, 0, 0, 0}; };   // per strip light (Light)
 

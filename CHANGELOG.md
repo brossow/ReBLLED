@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.0.2
+
+- **Camera exposure refresh (new, off by default):** under **The printer's light and camera**.
+  The printer's camera sets its exposure when its stream starts, often while the strip is off
+  for the lidar steps, and the print then looks washed out. With this on, once per print, about
+  10 seconds after the strip lights for printing, the controller switches the camera to its
+  other resolution and back (as Bambu Studio does), so it meters a lit chamber. Works on
+  printers that report a 720p/1080p camera resolution; the status feed shows it as
+  `printer.camera`. The camera's "USB camera is not connected" code
+  (`HMS_0500_0100_0002_0002`) is ignored only while it restarts, so it no longer blinks the
+  strip red then; outside a re-meter it still does. With timelapse on, the switch ends the
+  recording and the printer starts a new one, so each print saves a very short clip before
+  the main timelapse.
+
 ## 1.0.1
 
 - **Help:** the start-up color list now gives both reasons for a steady dim red: the printer

@@ -24,6 +24,7 @@ extern "C"
         unsigned long lastdoorClosems = 0;
         unsigned long lastdoorOpenms = 0;
         char detectedModel[12] = "";            // model code the printer reports (stage 5); "" = unknown
+        String cameraResolution = "";           // ipcam resolution it reports ("720p", "1080p"); "" = none
     } PrinterVariables;
     PrinterVariables printerVariables;
 

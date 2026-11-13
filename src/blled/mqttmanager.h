@@ -60,6 +60,18 @@ volatile bool mqttConnectInProgress = false;
 volatile int8_t pendingChamberLight = -1; // -1 none, 0 off, 1 on
 void publishChamberLight(bool on);
 
+// Camera re-meter (lights.h asks, the MQTT task sends): switch the camera to its other
+// resolution and back, as Bambu Studio does, so it restarts and sets its exposure again.
+// While it restarts the printer reports "USB camera is not connected", which isn't an error.
+volatile bool pendingRemeter = false;
+String remeterResolution;                  // what to switch back to
+unsigned long remeterBackAt = 0;           // when to switch back; 0 = not waiting
+unsigned long cameraRestartUntil = 0;      // ignore the camera's not-connected code until then
+const uint64_t HMS_CAMERA_NOT_CONNECTED = 0x0500010000020002; // HMS_0500_0100_0002_0002
+const unsigned long REMETER_BACK_MS = 8000;    // the first restart takes about 6 s
+const unsigned long REMETER_QUIET_MS = 20000;  // after switching back
+void cameraRemeterStep();
+
 // With a Default BLLED
 // Expected information when viewing MQTT status messages
 
@@ -260,6 +272,7 @@ void mqttTask(void *parameter)
         {
             printerVariables.online = false;
             pendingChamberLight = -1; // as before: no MQTT, request dropped
+            pendingRemeter = false;
             vTaskDelay(pdMS_TO_TICKS(2000));
             continue;
         }
@@ -297,6 +310,8 @@ void mqttTask(void *parameter)
                 if (chamberLight != -1)
                     publishChamberLight(chamberLight == 1);
             }
+            if (mqttClient.connected())
+                cameraRemeterStep();
         }
 
         vTaskDelay(pdMS_TO_TICKS(10));
@@ -325,6 +340,7 @@ void ParseCallback(char *topic, byte *payload, unsigned int length)
     filter["print"]["stg_cur"] = true;
     filter["print"]["print_error"] = true;
     filter["print"]["wifi_signal"] = true;
+    filter["print"]["ipcam"]["resolution"] = true;
     filter["system"]["command"] = true;
     filter["system"]["led_mode"] = true;
 
@@ -485,6 +501,10 @@ void ParseCallback(char *topic, byte *payload, unsigned int length)
             }
         }
 
+        // The camera's resolution: printers that report one can be re-metered (lights.h).
+        if (messageobject["print"]["ipcam"]["resolution"].is<const char *>())
+            printerVariables.cameraResolution = messageobject["print"]["ipcam"]["resolution"].as<String>();
+
         // Bambu Health Management System (HMS)
         if (!messageobject["print"]["hms"].isNull())
         {
@@ -526,6 +546,13 @@ void ParseCallback(char *topic, byte *payload, unsigned int length)
                 {
                     LogSerial.print(F("[MQTT] Ignored HMS Code: "));
                     LogSerial.println(strHMScode);
+                    continue;
+                }
+
+                // Our own camera restart (re-meter), not a fault.
+                if (code == HMS_CAMERA_NOT_CONNECTED && cameraRestartUntil && (long)(cameraRestartUntil - millis()) > 0)
+                {
+                    LogSerial.println(F("[Camera] Not-connected code ignored while it restarts"));
                     continue;
                 }
 
@@ -654,6 +681,57 @@ void publishChamberLight(bool on)
     LogSerial.print(on ? F("ON") : F("OFF"));
     LogSerial.print(F(" sent to topic: "));
     LogSerial.println(topic);
+}
+
+// Asked by lights.h (loop task); the MQTT task sends it.
+void requestCameraRemeter() { pendingRemeter = true; }
+
+// MQTT task only.
+void publishCameraResolution(const String &resolution)
+{
+    JsonDocument doc;
+    JsonObject camera = doc["camera"].to<JsonObject>();
+    camera["command"] = "ipcam_resolution_set";
+    camera["sequence_id"] = "blled_camera";
+    camera["resolution"] = resolution;
+
+    String payload;
+    serializeJson(doc, payload);
+    String topic = String("device/") + printerConfig.serialNumber + "/request";
+    mqttClient.publish(topic.c_str(), payload.c_str());
+    LogSerial.printf("[Camera] Resolution %s sent\n", resolution.c_str());
+}
+
+// MQTT task only, while connected: start a re-meter, then switch back once the camera has
+// restarted. A switch-back waits out a disconnect, so the camera isn't left on the other
+// resolution.
+void cameraRemeterStep()
+{
+    const unsigned long now = millis();
+    if (remeterBackAt && (long)(now - remeterBackAt) >= 0)
+    {
+        remeterBackAt = 0;
+        publishCameraResolution(remeterResolution);
+        cameraRestartUntil = now + REMETER_QUIET_MS;
+        if (!cameraRestartUntil) cameraRestartUntil = 1;
+    }
+    if (!pendingRemeter)
+        return;
+    pendingRemeter = false;
+    if (remeterBackAt)
+        return; // one already running
+    const String r = printerVariables.cameraResolution;
+    if (r != "720p" && r != "1080p")
+    {
+        LogSerial.printf("[Camera] No re-meter: the printer reports camera resolution \"%s\"\n", r.c_str());
+        return;
+    }
+    remeterResolution = r;
+    publishCameraResolution(r == "1080p" ? "720p" : "1080p");
+    remeterBackAt = now + REMETER_BACK_MS;
+    if (!remeterBackAt) remeterBackAt = 1;
+    cameraRestartUntil = now + REMETER_BACK_MS + REMETER_QUIET_MS;
+    if (!cameraRestartUntil) cameraRestartUntil = 1;
 }
 
 void setupMqtt()

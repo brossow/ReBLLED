@@ -55,6 +55,7 @@ Instead:
 | Timing | `finishEnds` + `finishMinutes` | `door`, `timer`, `either` | finish exit |
 | Timing | `offlineOffSeconds` | seconds before the strip turns off when the printer is unreachable (was a fixed 30 s) | hidden constant |
 | Printer's light | `lightOnAtPrintStart`, `lightOnWhenDoorOpens`, `lightOffWhenIdle`, `lightOffWhenFinishTimerEnds` | on/off each | the single "Control Chamber Light" switch |
+| Printer's camera | `remeterCamera` (1.0.2) | on/off: refresh the camera's exposure once a print is lit | new |
 | LED strip | `stripType` | `rgbww` (RGB + warm + cool white), `rgbw` (RGB + one white), `rgb`, `wwcw` (warm + cool white only), `w` (single white) | nothing (every color assumed all five channels) |
 | LED strip | `channelMap` | which controller output (R, G, B, WW, CW) drives each strip channel; set by the wiring check | rewiring (red/green swapped on the author's strip) |
 | Printer | `model` | `auto` (default: use the model the printer reports in its network discovery message) or a model chosen by hand: X1, X1 Carbon, X1E, P1P, P1S, P2S, A1, A1 mini, H2D, H2S, X2D, Not listed. Only the X1 Carbon is tested; the rest say so. | "P1 printer" (did nothing in firmware) and "lidar in use" (did nothing) |
@@ -294,6 +295,23 @@ for leveling. Reason: the X1C camera sets its exposure at print start; with the 
 it locked on a dark chamber and overexposed the rest of the print. Confirmed on the author's X1C.
 A v1 config still on upstream's default colors migrates to Standard (so it gets this);
 any other v1 colors migrate to Custom as before.
+
+## Camera exposure refresh (1.0.2)
+
+The preparing defaults weren't enough: the washed-out camera came back on the author's X1C.
+Switching the camera's resolution in Bambu Studio mid-print always fixed it, so the camera sets
+its exposure when its stream (re)starts, not at a fixed print step. The new `remeterCamera`
+setting (off by default) does that switch itself: once per print, 10 s after the strip first
+shows the printing colour (a return to a preparing step restarts the wait), it sends
+`{"camera":{"command":"ipcam_resolution_set","resolution":...}}` with the other resolution,
+then the original one 8 s later. Only when the printer reports `print.ipcam.resolution` as
+`720p` or `1080p`; anything else is logged and skipped. A switch-back due during a disconnect
+is sent on reconnect, so the camera isn't left on the other resolution. While the camera
+restarts the printer reports `HMS_0500_0100_0002_0002` ("USB camera is not connected", Serious),
+which is ignored from the first switch until 20 s after the switch-back; at any other time it
+shows as an error. A restart ends the print's timelapse and the printer starts a new recording (checked on the
+X1C), so a print with timelapse on saves a very short clip before the main one;
+nothing after the refresh is lost. The setting's description and the README say so.
 
 ## Open questions for review
 

@@ -110,6 +110,7 @@ namespace api
         p["gcodeState"] = printerVariables.gcodeState;
         p["stage"] = printerVariables.stage;
         p["door"] = printerVariables.doorOpen;
+        if (printerVariables.cameraResolution.length()) p["camera"] = printerVariables.cameraResolution;
         p["light"] = printerVariables.printerledstate;
         p["detectedModel"] = printerVariables.detectedModel;
         p["model"] = strcmp(settings.model, "auto") == 0 ? printerVariables.detectedModel : settings.model;

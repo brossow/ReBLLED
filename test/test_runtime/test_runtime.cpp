@@ -34,6 +34,20 @@ void test_printing_and_preparing_colours() {
   TEST_ASSERT_TRUE(showingOff());
   TEST_ASSERT_EQUAL(v2::RS_PREPARING, lastDecision.reason);
 }
+void test_camera_remeter_is_requested_once_a_print_is_lit() {
+  settings.remeterCamera = true;
+  gcode("RUNNING", 9);                         // scanning the bed: strip off
+  loopFor(20000);
+  TEST_ASSERT_FALSE(pendingRemeter);
+  gcode("RUNNING", 0);                         // printing: lit
+  loopFor(9000);
+  TEST_ASSERT_FALSE(pendingRemeter);
+  loopFor(1500);
+  TEST_ASSERT_TRUE(pendingRemeter);
+  pendingRemeter = false;
+  loopFor(60000);
+  TEST_ASSERT_FALSE(pendingRemeter);           // once per print
+}
 void test_preparing_without_lidar_keeps_the_printing_colour() {
   v2::Settings s = v2::defaults(); strcpy(s.model, "P1S");
   freshDevice(s);
@@ -300,6 +314,7 @@ int main() {
   RUN_TEST(test_idle_shows_neutral_white);
   RUN_TEST(test_nothing_is_rewritten_when_nothing_changed);
   RUN_TEST(test_printing_and_preparing_colours);
+  RUN_TEST(test_camera_remeter_is_requested_once_a_print_is_lit);
   RUN_TEST(test_preparing_without_lidar_keeps_the_printing_colour);
   RUN_TEST(test_preparing_on_an_unknown_model_assumes_lidar);
   RUN_TEST(test_brightness_scales_and_applies_live);

@@ -29,6 +29,8 @@ bool finishShowing = false;                 // a print finished and its ending h
 unsigned long finishStartMs = 0;
 bool printerLightOnByUs = false;            // we turned the printer's light on (door rule)
 bool idleOffActive = false;
+v2::Remeter remeter;                        // camera re-meter, once per print
+void requestCameraRemeter(); // mqttmanager.h
 
 // Shown colour, to detect a change (decision + strip settings + brightness-independent).
 struct Shown { uint8_t show = 255, rhythm = 0; uint8_t out[5] = {0, 0, 0, 0, 0}; int8_t check = -1; uint8_t tool = 0; };
@@ -127,7 +129,8 @@ void lightsStatusColour(uint8_t r, uint8_t g, uint8_t b)
 void lightsUpdate(bool force = false)
 {
     StateLock lock;
-    v2::Decision d = v2::decide(settings, printerSnapshot(), activeTool);
+    const v2::Snapshot p = printerSnapshot();
+    v2::Decision d = v2::decide(settings, p, activeTool);
     if (activeTool == v2::TOOL_TEST)
     {
         d.colour = testColour;
@@ -143,6 +146,9 @@ void lightsUpdate(bool force = false)
         printerLightOnByUs = false;
     }
     idleOffActive = idleOff;
+
+    if (v2::remeterDue(remeter, settings.remeterCamera, p, d, millis()))
+        requestCameraRemeter();
 
     Shown next;
     next.show = d.show; next.rhythm = d.rhythm; next.check = checkOutput; next.tool = activeTool;

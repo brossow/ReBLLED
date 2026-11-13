@@ -53,6 +53,7 @@ inline void freshDevice(v2::Settings s = v2::defaults()) {
   settings = s;
   activeTool = v2::TOOL_NONE; checkOutput = -1; testRhythm = v2::R_STEADY; toolEndsMs = 0; lastDecision = v2::Decision{};
   finishShowing = false; finishStartMs = 0; printerLightOnByUs = false; idleOffActive = false;
+  remeter = v2::Remeter{}; pendingRemeter = false; remeterBackAt = 0; cameraRestartUntil = 0; remeterResolution = "";
   shown = Shown{};
   for (auto &d : fake::duty) d = 0;
   currentRed = currentGreen = currentBlue = currentWarm = currentCold = 0;

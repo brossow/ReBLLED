@@ -18,8 +18,15 @@ Current version: **1.0.1**. Tested on a Bambu Lab X1 Carbon with an RGB + white 
 - **Light that follows the printer.** On while it prints, off a while after it goes idle,
   woken by the door; it can also switch the printer's own chamber light (each of those is a
   separate setting). By default the strip stays lit while the nozzle is cleaned and the bed
-  leveled, so the X1 camera sets its exposure for a lit chamber, and goes dark for the lidar
-  steps.
+  leveled and goes dark for the lidar steps. If the camera still comes out washed out, turn on
+  **Refresh the camera's exposure**: the camera sets its exposure when it starts, often while
+  the strip is off, so once the light comes on for a print the controller restarts the camera
+  (by switching its resolution and back, as you can in Bambu Studio) and it adjusts to the lit
+  chamber. The live view drops for a few seconds. With timelapse on, the restart ends the
+  recording and the printer starts a new one, so each print leaves an extra one-frame clip
+  before the main timelapse; it's safe to delete. The refresh happens once per print, so if you
+  change the brightness mid-print, the camera won't follow and may look too dark or washed out.
+  Works on printers that report a 720p or 1080p camera.
 - **Status you can read from across the room.** Errors blink red, a pause or a first-layer
   problem pulses blue, a finished print pulses green until you open the door (or after a set
   time). Rhythms mean you don't have to tell colors apart.
@@ -40,7 +47,7 @@ Current version: **1.0.1**. Tested on a Bambu Lab X1 Carbon with an RGB + white 
   needs it; secrets are never sent back to the browser; other websites can't change settings
   from your browser.
 - **Smart-home ready.** A JSON API and a companion [Hubitat driver](#hubitat).
-- **Steady.** No freezes, recovers by itself after a power cut, gentle reconnects, and 129
+- **Steady.** No freezes, recovers by itself after a power cut, gentle reconnects, and 138
   automated tests of the real code.
 
 The full design and every decision behind it: [docs/REDESIGN.md](docs/REDESIGN.md). What changed

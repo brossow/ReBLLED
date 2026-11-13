@@ -208,6 +208,42 @@ void test_wiring_check_result_moves_lights_to_other_outputs() {
     TEST_ASSERT_EQUAL(0, w.v[OUT_WW]); TEST_ASSERT_EQUAL(255, w.v[OUT_CW]);  // pinned now
 }
 
+// Camera re-meter: once per print, 10 s after the printing colour is first shown.
+void test_remeter_once_per_print_after_the_strip_is_lit()
+{
+    Settings s = S0(); Remeter r; Snapshot p = printingNow();
+    Decision d = decide(s, p);
+    TEST_ASSERT_FALSE(remeterDue(r, true, p, d, 1000));
+    TEST_ASSERT_FALSE(remeterDue(r, true, p, d, 10999));
+    TEST_ASSERT_TRUE(remeterDue(r, true, p, d, 11000));
+    TEST_ASSERT_FALSE(remeterDue(r, true, p, d, 60000));          // only once
+    Snapshot done; done.gcodeState = "FINISH";
+    TEST_ASSERT_FALSE(remeterDue(r, true, done, decide(s, done), 70000));
+    TEST_ASSERT_FALSE(remeterDue(r, true, p, d, 80000));          // the next print starts afresh
+    TEST_ASSERT_TRUE(remeterDue(r, true, p, d, 90000));
+}
+void test_remeter_waits_out_preparing_and_dark_strips()
+{
+    Settings s = S0(); Remeter r;
+    Snapshot p = printingNow();
+    Snapshot scan = printingNow(); scan.stage = 9;                 // lidar step: strip off
+    TEST_ASSERT_FALSE(remeterDue(r, true, p, decide(s, p), 1000));
+    TEST_ASSERT_FALSE(remeterDue(r, true, scan, decide(s, scan), 5000)); // back to preparing
+    TEST_ASSERT_FALSE(remeterDue(r, true, p, decide(s, p), 12000));      // timer restarted at 12 s
+    TEST_ASSERT_FALSE(remeterDue(r, true, p, decide(s, p), 21999));
+    TEST_ASSERT_TRUE(remeterDue(r, true, p, decide(s, p), 22000));
+    Settings dark = S0(); dark.followLight = true; Remeter r2;
+    Snapshot unlit = printingNow(); unlit.printerLightOn = false;  // strip off with the printer's light
+    TEST_ASSERT_FALSE(remeterDue(r2, true, unlit, decide(dark, unlit), 1000));
+    TEST_ASSERT_FALSE(remeterDue(r2, true, unlit, decide(dark, unlit), 60000));
+}
+void test_remeter_off_by_setting()
+{
+    Settings s = S0(); Remeter r; Snapshot p = printingNow();
+    TEST_ASSERT_FALSE(remeterDue(r, false, p, decide(s, p), 1000));
+    TEST_ASSERT_FALSE(remeterDue(r, false, p, decide(s, p), 60000));
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_idle_and_printing_show_white);
@@ -223,6 +259,9 @@ int main() {
     RUN_TEST(test_specific_attention_beats_a_plain_pause);
     RUN_TEST(test_finished_pulses_green_and_shows_with_the_light_off);
     RUN_TEST(test_preparing_steps_resolve_and_default_off);
+    RUN_TEST(test_remeter_once_per_print_after_the_strip_is_lit);
+    RUN_TEST(test_remeter_waits_out_preparing_and_dark_strips);
+    RUN_TEST(test_remeter_off_by_setting);
     RUN_TEST(test_preparing_without_lidar_uses_the_printing_colour);
     RUN_TEST(test_follow_light_turns_off_idle_and_printing);
     RUN_TEST(test_idle_off_after_the_set_time_never_during_a_print);

@@ -122,6 +122,63 @@ void test_with_the_check_off_the_code_is_sent() {
   TEST_ASSERT_FALSE(printerVariables.certRejected);
 }
 
+// Camera re-meter (requested by lights.h, sent by the MQTT task).
+static const char *CAMERA_GONE = "{\"print\":{\"hms\":[{\"attr\":83886336,\"code\":131074}]}}"; // HMS_0500_0100_0002_0002
+void test_camera_resolution_is_read_from_reports() {
+  TEST_ASSERT_EQUAL_STRING("", printerVariables.cameraResolution.c_str());
+  msg("{\"print\":{\"ipcam\":{\"ipcam_record\":\"enable\",\"resolution\":\"1080p\"}}}");
+  TEST_ASSERT_EQUAL_STRING("1080p", printerVariables.cameraResolution.c_str());
+  msg("{\"print\":{\"stg_cur\":0}}");                  // reports without it keep it
+  TEST_ASSERT_EQUAL_STRING("1080p", printerVariables.cameraResolution.c_str());
+}
+void test_remeter_switches_resolution_and_back() {
+  printerVariables.cameraResolution = "1080p";
+  requestCameraRemeter();
+  TEST_ASSERT_EQUAL(0, (int)fake::published.size());    // not sent from this task
+  cameraRemeterStep();
+  TEST_ASSERT_EQUAL(1, (int)fake::published.size());
+  TEST_ASSERT_NOT_EQUAL(-1, (int)fake::published[0].payload.find("\"ipcam_resolution_set\""));
+  TEST_ASSERT_NOT_EQUAL(-1, (int)fake::published[0].payload.find("\"resolution\":\"720p\""));
+  advance(7000); cameraRemeterStep();
+  TEST_ASSERT_EQUAL(1, (int)fake::published.size());
+  advance(1000); cameraRemeterStep();
+  TEST_ASSERT_EQUAL(2, (int)fake::published.size());
+  TEST_ASSERT_NOT_EQUAL(-1, (int)fake::published[1].payload.find("\"resolution\":\"1080p\""));
+  advance(60000); cameraRemeterStep();
+  TEST_ASSERT_EQUAL(2, (int)fake::published.size());    // nothing more
+}
+void test_remeter_hides_only_its_own_camera_code() {
+  msg(CAMERA_GONE);                                     // no re-meter running: a real fault
+  TEST_ASSERT_EQUAL_STRING("Serious", printerVariables.parsedHMSlevel.c_str());
+  msg("{\"print\":{\"hms\":[]}}");
+  printerVariables.cameraResolution = "720p";
+  requestCameraRemeter(); cameraRemeterStep();
+  advance(3000); msg(CAMERA_GONE);
+  TEST_ASSERT_EQUAL_STRING("", printerVariables.parsedHMSlevel.c_str());
+  msg("{\"print\":{\"hms\":[{\"attr\":50336256,\"code\":131073}]}}"); // a different fault still shows
+  TEST_ASSERT_EQUAL_STRING("Serious", printerVariables.parsedHMSlevel.c_str());
+  msg("{\"print\":{\"hms\":[]}}");
+  advance(6000); cameraRemeterStep();                   // switched back; quiet for 20 s more
+  advance(19000); msg(CAMERA_GONE);
+  TEST_ASSERT_EQUAL_STRING("", printerVariables.parsedHMSlevel.c_str());
+  advance(2000); msg(CAMERA_GONE);                      // still missing after that: a real fault
+  TEST_ASSERT_EQUAL_STRING("Serious", printerVariables.parsedHMSlevel.c_str());
+}
+void test_remeter_skips_printers_without_a_known_resolution() {
+  requestCameraRemeter(); cameraRemeterStep();          // never reported one
+  printerVariables.cameraResolution = "4K";
+  requestCameraRemeter(); cameraRemeterStep();          // a value we don't know how to toggle
+  TEST_ASSERT_EQUAL(0, (int)fake::published.size());
+}
+void test_remeter_switch_back_waits_for_the_connection() {
+  printerVariables.cameraResolution = "1080p";
+  requestCameraRemeter(); cameraRemeterStep();
+  advance(30000);                                       // disconnected: the task doesn't call the step
+  cameraRemeterStep();                                  // reconnected
+  TEST_ASSERT_EQUAL(2, (int)fake::published.size());
+  TEST_ASSERT_NOT_EQUAL(-1, (int)fake::published[1].payload.find("\"resolution\":\"1080p\""));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_door_bit_23_opens_and_closes);
@@ -130,6 +187,11 @@ int main() {
   RUN_TEST(test_hms_ignore_list_from_the_settings_is_respected);
   RUN_TEST(test_chamber_light_report_and_system_command);
   RUN_TEST(test_chamber_light_publish_is_queued_for_the_mqtt_task);
+  RUN_TEST(test_camera_resolution_is_read_from_reports);
+  RUN_TEST(test_remeter_switches_resolution_and_back);
+  RUN_TEST(test_remeter_hides_only_its_own_camera_code);
+  RUN_TEST(test_remeter_skips_printers_without_a_known_resolution);
+  RUN_TEST(test_remeter_switch_back_waits_for_the_connection);
   RUN_TEST(test_ignored_command_messages_change_nothing);
   RUN_TEST(test_printer_changes_count_as_activity);
   RUN_TEST(test_access_code_not_sent_to_an_unverified_printer);

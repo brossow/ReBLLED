@@ -147,6 +147,20 @@ The settings file changes format on the first boot (the old one is kept on the d
       listed network, and free for "Another network". "Require a login" is ticked; blanking the
       username shows "Enter a username" instead of removing the login.
 
+### ReBLLED 1.0.2: camera exposure refresh
+
+- [x] Before flashing: with timelapse on, switch the camera resolution once in Bambu Studio after
+      the first layer. Result (X1C): the recording stops and a new one starts; nothing after the
+      switch is missed. Accepted, and noted in the setting and README.
+- [ ] Setup page: **The printer's light and camera** has "Refresh the camera's exposure"; off
+      after the update. `/api/status` shows `printer.camera` (`1080p` or `720p`).
+- [ ] Turn it on and start a print. About 10 s after the strip lights for printing, the log shows
+      `[Camera] Resolution 720p sent` (or 1080p), then the original one ~8 s later; the live view
+      drops twice and comes back properly exposed, at the original resolution.
+- [ ] The strip doesn't blink red during it (log: `Not-connected code ignored while it
+      restarts`). Switching resolution by hand in Studio still blinks it red.
+- [ ] Only once per print; a second print does it again.
+
 ### Going back to br.2
 
 Upload `BLLC_V2.3.0-br.2.bin.ota` (Firmware update page or `tools/flash.sh`), then **restore
@@ -174,7 +188,7 @@ colors, so without the restore the strip stays dark. The restore is required, no
 | ReBLLED 1.0.0 flashed (through the tab) | ✅ back in ~25 s, connected and verified, model X1C, 61 pushes/min (max gap 1.04 s); page and footer show ReBLLED 1.0.0 |
 | ReBLLED 1.0.1 flashed (through the tab) | ✅ back in ~27 s, settings intact, connected and verified, model X1C, status pushes steady (max gap 1.05 s); page footer shows 1.0.1, Help lists both dim red causes |
 | br.7 flashed (through the tab) | ✅ back in ~24 s, connected and verified; the author's Custom colors unchanged |
-| Camera exposure (X1C) | ✅ fixed by settings: white (the printing color) for "Cleaning the nozzle" and "Leveling the bed", off for the lidar steps. The camera sets its exposure at print start; with the strip off then it locked on a dark chamber |
+| Camera exposure (X1C) | ⚠️ the preparing colors (white for nozzle cleaning and leveling, off for lidar) helped at first, but washed-out prints came back. A resolution switch in Studio mid-print always fixes it (the camera meters when its stream restarts), hence the 1.0.2 refresh. That switch raises `HMS_0500_0100_0002_0002` ("USB camera is not connected") for ~6 s, which blinked the strip red |
 | Cross-site protection | ✅ without the header, a logged-in request to `/api/wifi-rescan` gets 403; without a login, the change endpoints get 401 |
 
 ## If something goes wrong

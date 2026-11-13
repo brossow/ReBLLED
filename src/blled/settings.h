@@ -64,6 +64,8 @@ namespace v2
         uint16_t offlineOffSec = 30; // 0 = never
         // The printer's own light
         bool lightOnPrintStart = false, lightOnDoor = false, lightOffIdle = false, lightOffFinishTimer = false;
+        // The printer's camera: restart it once a print is lit, so it meters a lit chamber
+        bool remeterCamera = false;
         // LED strip
         StripType strip = STRIP_RGBWW;
         int8_t wiring[L_COUNT];    // light -> output, set by the wiring check; OUT_NONE = board label
@@ -217,6 +219,7 @@ namespace v2
         JsonObject pl = o["printerLight"].to<JsonObject>();
         pl["onPrintStart"] = s.lightOnPrintStart; pl["onDoor"] = s.lightOnDoor;
         pl["offIdle"] = s.lightOffIdle; pl["offFinishTimer"] = s.lightOffFinishTimer;
+        o["remeterCamera"] = s.remeterCamera;
         o["strip"] = STRIP_NAMES[s.strip];
         JsonObject w = o["wiring"].to<JsonObject>();
         for (int i = 0; i < L_COUNT; i++)
@@ -244,6 +247,7 @@ namespace v2
         JsonVariantConst pl = o["printerLight"];
         s.lightOnPrintStart = pl["onPrintStart"] | false; s.lightOnDoor = pl["onDoor"] | false;
         s.lightOffIdle = pl["offIdle"] | false; s.lightOffFinishTimer = pl["offFinishTimer"] | false;
+        s.remeterCamera = o["remeterCamera"] | false;
         s.strip = (StripType)lookup(STRIP_NAMES, o["strip"] | (const char *)nullptr, d.strip);
         for (int i = 0; i < L_COUNT; i++)
             s.wiring[i] = (int8_t)lookup(OUTPUT_NAMES, o["wiring"][LIGHT_NAMES[i]] | (const char *)nullptr, OUT_NONE);
