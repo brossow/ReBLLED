@@ -11,7 +11,7 @@ with no switch to flip, and shows at a glance when a print needs you. It runs on
 hardware as [BLLEDController](https://github.com/DutchDevelop/BLLEDController) by DutchDevelop,
 which it's built on.
 
-Current version: **1.0.1**. Tested on a Bambu Lab X1 Carbon with an RGB + white strip.
+Current version: **1.0.2**. Tested on a Bambu Lab X1 Carbon with an RGB + white strip.
 
 ## What it does
 
@@ -105,7 +105,7 @@ optional login:
 
 1. On the controller's setup page, **download a backup** of your configuration (Backup &
    Restore).
-2. Open its **firmware update** page and upload `ReBLLED_V1.0.1.bin.ota` from the
+2. Open its **firmware update** page and upload `ReBLLED_V1.0.2.bin.ota` from the
    [release](https://github.com/brossow/ReBLLED/releases).
 3. It restarts into ReBLLED. Your Wi-Fi, printer and login carry over, and your LED settings
    are converted (the original file is kept on the controller); a setting your BLLED version
@@ -115,7 +115,7 @@ optional login:
 **On a new controller:** flash DutchDevelop's firmware with the
 [BLLED web flasher](https://dutchdevelop.github.io/Universal-Flasher/), join its `BLLED_AP` Wi-Fi
 hotspot to connect it to your network, then install ReBLLED as above. (Or write the full image
-`ReBLLED_V1.0.1.bin` over USB; that erases the controller, see
+`ReBLLED_V1.0.2.bin` over USB; that erases the controller, see
 [docs/USB-MIGRATION.md](docs/USB-MIGRATION.md).)
 
 **Going back:** upload a BLLED `.bin.ota` from
